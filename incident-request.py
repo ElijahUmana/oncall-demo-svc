@@ -6,9 +6,10 @@ import sys
 import urllib.error
 import urllib.request
 
-item_count = int(sys.argv[1]) if len(sys.argv) > 1 else 205
+item_count = int(sys.argv[1]) if len(sys.argv) > 1 else 200
+order_id = sys.argv[2] if len(sys.argv) > 2 else "INC-4821-large-cart"
 payload = {
-    "order_id": "INC-4821-large-cart",
+    "order_id": order_id,
     "items": [{"sku": f"sku-{index:03d}", "quantity": 1} for index in range(item_count)],
 }
 request = urllib.request.Request(

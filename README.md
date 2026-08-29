@@ -1,6 +1,6 @@
 # checkout-svc rollback target
 
-A zero-dependency Python checkout service with a reproducible performance regression. The healthy revision writes a cart in one database round trip. The incident revision changes that path to one round trip per item, so a 205-item cart crosses the six-second request deadline.
+A zero-dependency Python checkout service with a reproducible performance regression. The healthy revision writes a cart in one database round trip. The incident revision changes that path to one round trip per item, so large carts cross the six-second request deadline.
 
 ## Endpoints
 
