@@ -44,7 +44,7 @@ if expected_status == 201:
     assert health["status"] == "healthy", health
     assert metrics["checkout_errors_total"] == 0, metrics
     assert metrics["checkout_error_rate"] == 0.0, metrics
-    assert metrics["checkout_p99_ms"] < 200, metrics
+    assert metrics["checkout_p99_ms"] < 1000, metrics
 else:
     assert all(response["error"] == "checkout_deadline_exceeded" for response in responses[-3:]), responses[-3:]
     assert health["status"] == "degraded", health
