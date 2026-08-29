@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 import time
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 
 
@@ -34,7 +35,7 @@ class OrderRepository:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS order_items (
@@ -47,15 +48,36 @@ class OrderRepository:
             )
 
     def insert_items_bulk(self, order_id: str, items: Sequence[OrderItem]) -> None:
+        rows = [(order_id, item.sku, item.quantity) for item in items]
+        normalized_rows = sorted(rows)
         self._sleep(self._round_trip_seconds)
-        with self._connect() as connection:
-            connection.executemany(
-                "INSERT INTO order_items (order_id, sku, quantity) VALUES (?, ?, ?)",
-                [(order_id, item.sku, item.quantity) for item in items],
-            )
+        with closing(self._connect()) as connection, connection:
+            try:
+                connection.executemany(
+                    "INSERT INTO order_items (order_id, sku, quantity) VALUES (?, ?, ?)",
+                    rows,
+                )
+            except sqlite3.IntegrityError as error:
+                connection.rollback()
+                existing_rows = connection.execute(
+                    """
+                    SELECT order_id, sku, quantity
+                    FROM order_items
+                    WHERE order_id = ?
+                    ORDER BY order_id, sku, quantity
+                    """,
+                    (order_id,),
+                ).fetchall()
+                if existing_rows:
+                    if existing_rows == normalized_rows:
+                        return
+                    raise ValueError(
+                        "order_id already exists with different items"
+                    ) from error
+                raise
 
     def count_items(self, order_id: str) -> int:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             row = connection.execute(
                 "SELECT COUNT(*) FROM order_items WHERE order_id = ?", (order_id,)
             ).fetchone()
