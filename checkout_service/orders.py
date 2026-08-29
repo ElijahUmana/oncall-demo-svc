@@ -46,13 +46,14 @@ class OrderRepository:
                 """
             )
 
-    def insert_items_bulk(self, order_id: str, items: Sequence[OrderItem]) -> None:
-        self._sleep(self._round_trip_seconds)
+    def insert_items(self, order_id: str, items: Sequence[OrderItem]) -> None:
         with self._connect() as connection:
-            connection.executemany(
-                "INSERT INTO order_items (order_id, sku, quantity) VALUES (?, ?, ?)",
-                [(order_id, item.sku, item.quantity) for item in items],
-            )
+            for item in items:
+                self._sleep(self._round_trip_seconds)
+                connection.execute(
+                    "INSERT INTO order_items (order_id, sku, quantity) VALUES (?, ?, ?)",
+                    (order_id, item.sku, item.quantity),
+                )
 
     def count_items(self, order_id: str) -> int:
         with self._connect() as connection:
@@ -89,7 +90,7 @@ class CheckoutService:
 
         started_at = self._clock()
         self._sleep(self._request_overhead_seconds)
-        self._repository.insert_items_bulk(order_id, items)
+        self._repository.insert_items(order_id, items)
         elapsed_seconds = self._clock() - started_at
         if elapsed_seconds > self._deadline_seconds:
             raise CheckoutDeadlineExceeded(
