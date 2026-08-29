@@ -50,6 +50,10 @@ class CheckoutHttpTest(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.process.terminate()
         cls.process.wait(timeout=5)
+        if cls.process.stdout is not None:
+            cls.process.stdout.close()
+        if cls.process.stderr is not None:
+            cls.process.stderr.close()
         cls._temporary_directory.cleanup()
 
     def _json_request(
@@ -72,7 +76,7 @@ class CheckoutHttpTest(unittest.TestCase):
     def test_checkout_health_metrics_and_deploy_metadata(self) -> None:
         payload = {
             "order_id": "http-order",
-            "items": [{"sku": f"sku-{index:03d}", "quantity": 1} for index in range(10)],
+            "items": [{"sku": f"sku-{index:03d}", "quantity": 1} for index in range(200)],
         }
         status, checkout = self._json_request("POST", "/checkout/complete", payload)
         health_status, health = self._json_request("GET", "/health")
@@ -81,6 +85,8 @@ class CheckoutHttpTest(unittest.TestCase):
 
         self.assertEqual(status, 201)
         self.assertEqual(checkout["status"], "completed")
+        self.assertEqual(checkout["item_count"], 200)
+        self.assertLess(checkout["latency_ms"], 20)
         self.assertEqual(health_status, 200)
         self.assertEqual(health["status"], "healthy")
         self.assertEqual(metrics_status, 200)
